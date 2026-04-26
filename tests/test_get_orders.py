@@ -1,24 +1,16 @@
 import allure
 import requests
-from config import BASE_URL, Endpoints
+from data import BASE_URL, Endpoints
 
+@allure.feature('Список заказов')
+class TestGetOrdersList:
 
-@allure.feature('Получение списка заказов')
-class TestGetOrders:
-
-    @allure.title('В тело ответа возвращается список заказов')
-    def test_orders_response_contains_orders_list(self):
-        response = requests.get(f'{BASE_URL}{Endpoints.ORDERS_LIST}')
+    @allure.title("В тело ответа возвращается список заказов")
+    def test_get_orders_list_returns_orders(self):
+        response = requests.get(f"{BASE_URL}{Endpoints.ORDERS}")
         
         assert response.status_code == 200
-        
-        response_body = response.json()
-        
-        assert 'orders' in response_body
-        assert len(response_body['orders']) > 0
-        
-        if len(response_body['orders']) > 0:
-            first_order = response_body['orders'][0]
-            assert 'id' in first_order
-            assert 'track' in first_order
-            assert 'status' in first_order
+        assert isinstance(response.json()["orders"], list)
+        assert "orders" in response.json()
+        assert "pageInfo" in response.json()
+        assert "availableStations" in response.json()

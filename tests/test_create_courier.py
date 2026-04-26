@@ -1,104 +1,158 @@
+import pytest
 import allure
 import requests
-import pytest
-import json
-from config import BASE_URL, Endpoints, CourierData, ErrorMessages, Headers
-
+from courier import register_new_courier_and_return_login_password, generate_random_string
+from data import BASE_URL, Endpoints, ErrorMessages, CourierData, TestData
 
 @allure.feature('Создание курьера')
 class TestCreateCourier:
 
-    @allure.title('Курьера можно создать')
-    def test_create_courier_success(self, get_courier_data):
-        courier_data = get_courier_data
-        assert len(courier_data) == 3
-
-    @allure.title('Нельзя создать двух одинаковых курьеров')
-    def test_cannot_create_duplicate_courier(self, get_courier_data):
-        courier_data1 = get_courier_data
-        login = courier_data1[0]
-        password = courier_data1[1]
-        first_name = courier_data1[2]
-        
-        duplicate_payload = CourierData.get_duplicate_courier_data(login, password, first_name)
+    @allure.title("Курьера можно создать")
+    def test_create_courier_success(self, courier_id_for_deletion):
+        login = generate_random_string(10)
+        password = generate_random_string(10)
+        first_name = generate_random_string(10)
         
         response = requests.post(
-            f'{BASE_URL}{Endpoints.COURIER}',
-            data=json.dumps(duplicate_payload),
-            headers=Headers.JSON
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data={
+                "login": login,
+                "password": password,
+                "firstName": first_name
+            }
         )
         
-        assert response.status_code != 201
-
-    @allure.title('Чтобы создать курьера, нужно передать все обязательные поля')
-    def test_required_fields_needed(self):
-        payload = CourierData.get_valid_courier_data()
-        
-        response = requests.post(
-            f'{BASE_URL}{Endpoints.COURIER}',
-            data=json.dumps(payload),
-            headers=Headers.JSON
-        )
+        courier_id_for_deletion["id"] = TestData.get_courier_id(login, password)
         
         assert response.status_code == 201
-        assert response.json()['ok'] == True
+        assert response.json()["ok"] == True
 
-    @allure.title('Запрос возвращает правильный код ответа при успешном создании')
-    def test_success_response_code(self):
-        payload = CourierData.get_valid_courier_data()
+    @allure.title("Нельзя создать двух одинаковых курьеров")
+    def test_create_duplicate_courier(self, courier_id_for_deletion):
+        courier_data = register_new_courier_and_return_login_password()
+        
+        courier_id_for_deletion["id"] = TestData.get_courier_id(courier_data[0], courier_data[1])
         
         response = requests.post(
-            f'{BASE_URL}{Endpoints.COURIER}',
-            data=json.dumps(payload),
-            headers=Headers.JSON
-        )
-        
-        assert response.status_code == 201
-
-    @allure.title('Успешный запрос возвращает "ok": true')
-    def test_success_response_body(self):
-        payload = CourierData.get_valid_courier_data()
-        
-        response = requests.post(
-            f'{BASE_URL}{Endpoints.COURIER}',
-            data=json.dumps(payload),
-            headers=Headers.JSON
-        )
-        
-        assert response.status_code == 201
-        assert response.json()['ok'] == True
-
-    @allure.title('Если одного из полей нет, запрос возвращает ошибку')
-    @pytest.mark.parametrize('test_data,missing_field', [
-        (CourierData.get_courier_without_password(), "password"),
-        (CourierData.get_courier_without_login(), "login")
-    ])
-    def test_missing_field_returns_error(self, test_data, missing_field):
-        response = requests.post(
-            f'{BASE_URL}{Endpoints.COURIER}',
-            data=json.dumps(test_data),
-            headers=Headers.JSON
-        )
-        
-        assert response.status_code == 400
-        assert response.json()['message'] == ErrorMessages.INSUFFICIENT_DATA
-
-    @allure.title('Если создать пользователя с логином, который уже есть, возвращается ошибка')
-    def test_duplicate_login_error(self, get_courier_data):
-        courier_data1 = get_courier_data
-        assert len(courier_data1) == 3
-        
-        duplicate_login_payload = {
-            "login": courier_data1[0],
-            "password": "different_password",
-            "firstName": "Different Name"
-        }
-        
-        response = requests.post(
-            f'{BASE_URL}{Endpoints.COURIER}',
-            data=json.dumps(duplicate_login_payload),
-            headers=Headers.JSON
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data={
+                "login": courier_data[0],
+                "password": courier_data[1],
+                "firstName": courier_data[2]
+            }
         )
         
         assert response.status_code == 409
-        assert response.json()['message'] == ErrorMessages.LOGIN_ALREADY_USED
+        assert response.json()["message"] == ErrorMessages.LOGIN_ALREADY_USED
+
+    @allure.title("Чтобы создать курьера, нужно передать в ручку все обязательные поля")
+    def test_create_courier_all_required_fields(self, courier_id_for_deletion):
+        login = generate_random_string(10)
+        password = generate_random_string(10)
+        first_name = generate_random_string(10)
+        
+        response = requests.post(
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data={
+                "login": login,
+                "password": password,
+                "firstName": first_name
+            }
+        )
+        
+        courier_id_for_deletion["id"] = TestData.get_courier_id(login, password)
+        
+        assert response.status_code == 201
+        assert response.json()["ok"] == True
+
+    @allure.title("Запрос возвращает правильный код ответа")
+    def test_create_courier_returns_correct_status_code(self, courier_id_for_deletion):
+        login = generate_random_string(10)
+        password = generate_random_string(10)
+        first_name = generate_random_string(10)
+        
+        response = requests.post(
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data={
+                "login": login,
+                "password": password,
+                "firstName": first_name
+            }
+        )
+        
+        courier_id_for_deletion["id"] = TestData.get_courier_id(login, password)
+        
+        assert response.status_code == 201
+
+    @allure.title("Успешный запрос возвращает ok: true")
+    def test_create_courier_returns_ok_true(self, courier_id_for_deletion):
+        login = generate_random_string(10)
+        password = generate_random_string(10)
+        first_name = generate_random_string(10)
+        
+        response = requests.post(
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data={
+                "login": login,
+                "password": password,
+                "firstName": first_name
+            }
+        )
+        
+        courier_id_for_deletion["id"] = TestData.get_courier_id(login, password)
+        
+        assert response.json()["ok"] == True
+
+    @allure.title("Если отсутствует поле login, запрос возвращает ошибку")
+    def test_create_courier_missing_login_returns_error(self):
+        payload = CourierData.get_missing_login()
+        
+        response = requests.post(
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data=payload
+        )
+        
+        assert response.status_code == 400
+        assert response.json()["message"] == ErrorMessages.INSUFFICIENT_DATA_FOR_CREATION
+
+    @allure.title("Если отсутствует поле password, запрос возвращает ошибку")
+    def test_create_courier_missing_password_returns_error(self):
+        payload = CourierData.get_missing_password()
+        
+        response = requests.post(
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data=payload
+        )
+        
+        assert response.status_code == 400
+        assert response.json()["message"] == ErrorMessages.INSUFFICIENT_DATA_FOR_CREATION
+
+
+    @allure.title("Если создать пользователя с логином, который уже есть, возвращается ошибка")
+    def test_create_courier_duplicate_login(self, courier_id_for_deletion):
+        login = generate_random_string(10)
+        password = generate_random_string(10)
+        first_name = generate_random_string(10)
+        
+        requests.post(
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data={
+                "login": login,
+                "password": password,
+                "firstName": first_name
+            }
+        )
+        
+        courier_id_for_deletion["id"] = TestData.get_courier_id(login, password)
+        
+        response = requests.post(
+            f"{BASE_URL}{Endpoints.COURIER}",
+            data={
+                "login": login,
+                "password": "different_password",
+                "firstName": "different_name"
+            }
+        )
+        
+        assert response.status_code == 409
+        assert response.json()["message"] == ErrorMessages.LOGIN_ALREADY_USED

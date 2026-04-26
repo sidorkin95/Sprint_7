@@ -1,8 +1,7 @@
+import pytest
 import allure
 import requests
-import pytest
-from config import BASE_URL, Endpoints, OrderData
-
+from data import BASE_URL, Endpoints, OrderData
 
 @allure.feature('Создание заказа')
 class TestCreateOrder:
